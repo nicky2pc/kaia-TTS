@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="en" data-color-mode="dark" data-light-theme="light" data-dark-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chatterbox TTS — Kaia Kitchen Assistant Integration</title>
+  <meta name="description" content="Open-source TTS research & production integration for Kaia voice assistant">
+  <meta name="color-scheme" content="light dark">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    :root {
+      --fg: #24292e;
+      --muted: #6a737d;
+      --bg: #ffffff;
+      --canvas: #f6f8fa;
+      --border: #e1e4e8;
+      --accent: #0366d6;
+      --success: #28a745;
+      --danger: #d73a49;
+      --warning: #f9c513;
+      --shadow: 0 1px 3px rgba(27,31,36,0.12);
+      --shadow-hover: 0 2px 6px rgba(27,31,36,0.15);
+      --radius: 4px;
+      --radius-lg: 6px;
+      --code-bg: #f6f8fa;
+      --transition: all 0.2s ease;
+    }
+    [data-color-mode="dark"] {
+      --fg: #c9d1d9;
+      --muted: #8b949e;
+      --bg: #0d1117;
+      --canvas: #161b22;
+      --border: #30363d;
+      --accent: #58a6ff;
+      --code-bg: #161b22;
+      --shadow: 0 1px 3px rgba(27,31,36,0.2);
+      --shadow-hover: 0 2px 6px rgba(27,31,36,0.25);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      color: var(--fg);
+      background: var(--bg);
+      transition: var(--transition);
+    }
+    h1, h2, h3, h4 { margin: 0; font-weight: 600; }
+    h1 { font-size: 32px; margin-bottom: 16px; }
+    h2 { font-size: 24px; margin: 32px 0 16px; }
+    h3 { font-size: 18px; margin: 24px 0 12px; }
+    a { color: var(--accent); text-decoration: none; transition: var(--transition); }
+    a:hover { text-decoration: underline; }
+    ul { padding-left: 24px; }
+    p { margin: 12px 0; line-height: 1.6; }
+    code {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      padding: 2px 6px;
+      border-radius: var(--radius);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+    }
+    .icon { 
+      display: inline-block; 
+      width: 16px; 
+      text-align: center; 
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+
+    /* Header */
+    .site-header {
+      position: sticky; top: 0; z-index: 32;
+      background: color-mix(in oklab, var(--bg) 90%, transparent);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+    }
+    .nav {
+      max-width: 1200px; margin: 0 auto; padding: 12px 24px;
+      display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+    }
+    .brand {
+      display: flex; align-items: center; gap: 12px;
+      font-weight: 600; font-size: 18px; color: var(--fg);
+    }
+    .brand i { font-size: 24px; color: var(--accent); }
+    .theme-btn {
+      width: 32px; height: 32px; margin-left: auto;
+      border-radius: var(--radius);
+      display: flex; align-items: center; justify-content: center;
+      background: transparent; border: 1px solid var(--border);
+      color: var(--fg); cursor: pointer; transition: var(--transition);
+    }
+    .theme-btn:hover {
+      background: var(--canvas);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    /* Layout */
+    .container { 
+      max-width: 1200px; 
+      margin: 0 auto; 
+      padding: 32px 24px 64px; 
+    }
+
+    /* Cards */
+    .card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow);
+      margin-bottom: 24px;
+      overflow: hidden;
+    }
+    .card-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      background: var(--canvas);
+      font-weight: 600;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card-body { padding: 20px; }
+
+    /* Badges */
+    .badges { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+    .badge {
+      border: 1px solid var(--border);
+      background: var(--canvas);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 500;
+      transition: var(--transition);
+    }
+    .badge.success { border-color: var(--success); color: var(--success); }
+    .badge.warning { border-color: var(--warning); color: var(--warning); }
+    .badge.primary { border-color: var(--accent); color: var(--accent); }
+
+    /* Table */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 16px 0;
+      font-size: 13px;
+    }
+    th, td {
+      padding: 12px;
+      text-align: left;
+      border: 1px solid var(--border);
+    }
+    th {
+      background: var(--canvas);
+      font-weight: 600;
+    }
+
+    /* Audio Player */
+    .audio-player {
+      background: var(--canvas);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin: 12px 0;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .audio-player-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .audio-title {
+      font-weight: 600;
+      font-size: 14px;
+      flex: 1;
+    }
+    .audio-controls {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .play-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: none;
+      color: white;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      transition: var(--transition);
+    }
+    .play-btn:hover {
+      opacity: 0.9;
+      transform: scale(1.05);
+    }
+    .time-display {
+      font-size: 12px;
+      color: var(--muted);
+      font-family: monospace;
+    }
+    .progress-bar {
+      width: 100%;
+      height: 6px;
+      background: var(--border);
+      border-radius: 3px;
+      position: relative;
+      cursor: pointer;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 3px;
+      width: 0%;
+      transition: width 0.1s linear;
+    }
+
+    /* Image */
+    .card-image {
+      width: 100%;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      margin: 12px 0;
+      cursor: pointer;
+      transition: var(--transition);
+    }
+    .card-image:hover {
+      box-shadow: var(--shadow-hover);
+    }
+
+    /* Test Report */
+    .test-report {
+      background: var(--canvas);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin: 16px 0;
+    }
+    .test-item {
+      padding: 12px;
+      border-left: 3px solid var(--success);
+      background: var(--bg);
+      border-radius: var(--radius);
+      margin-bottom: 12px;
+    }
+    .test-item:last-child { margin-bottom: 0; }
+    .test-method {
+      font-weight: 600;
+      margin-bottom: 8px;
+      font-size: 14px;
+    }
+    .test-duration {
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 8px;
+    }
+    .test-args {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+
+    /* Modal */
+    .modal {
+      display: none;
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(0, 0, 0, 0.8);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(5px);
+    }
+    .modal.active { display: flex; }
+    .modal img {
+      max-width: 90%;
+      max-height: 90%;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-hover);
+    }
+
+    /* Glossary */
+    .glossary-item {
+      margin-bottom: 16px;
+    }
+    .glossary-term {
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    /* Links */
+    .link-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 12px;
+      margin: 16px 0;
+    }
+    .link-card {
+      padding: 12px 16px;
+      background: var(--canvas);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      transition: var(--transition);
+    }
+    .link-card:hover {
+      border-color: var(--accent);
+      text-decoration: none;
+    }
+    .link-card i {
+      font-size: 20px;
+      color: var(--accent);
+    }
+
+    @media (max-width: 768px) {
+      .container { padding: 24px 16px; }
+      h1 { font-size: 24px; }
+      h2 { font-size: 20px; }
+      .audio-player-header { flex-direction: column; align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <nav class="nav">
+      <div class="brand">
+        <i class="fas fa-microphone"></i>
+        <span>Chatterbox TTS Integration</span>
+      </div>
+      <div class="theme-btn" id="themeToggle">
+        <i class="fas fa-sun"></i>
+      </div>
+    </nav>
+  </header>
+
+  <main class="container">
+    <!-- Hero -->
+    <div class="card">
+      <div class="card-body">
+        <h1>Open-Source TTS Research & Production Integration</h1>
+        <p class="muted">Implementation of ResembleAI Chatterbox in Kaia Kitchen Assistant</p>
+        
+        <div class="badges">
+          <span class="badge success">MIT License</span>
+          <span class="badge primary">0.5B Parameters</span>
+          <span class="badge warning">23 Languages</span>
+          <span class="badge">Zero-shot Cloning</span>
+        </div>
+
+        <div class="link-grid" style="margin-top: 24px;">
+          <a href="https://huggingface.co/ResembleAI/chatterbox" target="_blank" class="link-card">
+            <i class="fas fa-database"></i>
+            <span>Hugging Face Model</span>
+          </a>
+          <a href="https://github.com/resemble-ai/chatterbox" target="_blank" class="link-card">
+            <i class="fab fa-github"></i>
+            <span>GitHub Repository</span>
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Glossary -->
+    <div class="card">
+      <div class="card-header">
+        <i class="fas fa-book"></i>
+        Mini Glossary
+      </div>
+      <div class="card-body">
+        <div class="glossary-item">
+          <strong class="glossary-term">TTS (Text-to-Speech)</strong> — Speech generation from text
+        </div>
+        <div class="glossary-item">
+          <strong class="glossary-term">Zero-shot</strong> — Working with new voices/languages without additional training
+        </div>
+        <div class="glossary-item">
+          <strong class="glossary-term">Voice Cloning</strong> — Creating a new voice based on an audio sample
+        </div>
+        <div class="glossary-item">
+          <strong class="glossary-term">CFG / Exaggeration</strong> — Parameters controlling speech accuracy and expressiveness
+        </div>
+        <div class="glossary-item">
+          <strong class="glossary-term">RTF (Real-Time Factor)</strong> — <code>processing time / audio duration</code>
+        </div>
+      </div>
+    </div>
+
+    <!-- Core Model -->
+    <div class="card">
+      <div class="card-header">
+        <i class="fas fa-brain"></i>
+        Core Model Architecture
+      </div>
+      <div class="card-body">
+        <h3>ResembleAI Chatterbox / Chatterbox Multilingual</h3>
+        
+        <ul>
+          <li><strong>0.5B LLaMA backbone</strong> — Efficient transformer architecture</li>
+          <li><strong>23 languages</strong> — Zero-shot multilingual support</li>
+          <li><strong>Zero-shot voice cloning</strong> — Audio prompt-based voice adaptation</li>
+          <li><strong>CFG guidance</strong> — Classifier-free guidance for quality control</li>
+          <li><strong>Emotion control</strong> — Exaggeration parameters for expressiveness</li>
+          <li><strong>HiFT-GAN vocoder</strong> — High-fidelity audio generation</li>
+          <li><strong>PerTh watermarking</strong> — Perceptual Threshold neural watermarking</li>
+          <li><strong>Training data</strong> — ~0.5M hours of cleaned speech</li>
+          <li><strong>License</strong> — MIT (production-ready)</li>
+        </ul>
+
+        <h3 style="margin-top: 24px;">Model Variants</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Model</th>
+              <th>Size</th>
+              <th>Languages</th>
+              <th>Key Features</th>
+              <th>Best For</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Chatterbox-Turbo</strong></td>
+              <td>350M</td>
+              <td>English</td>
+              <td>Paralinguistic Tags ([laugh]), Lower Compute</td>
+              <td>Zero-shot agents, Production</td>
+            </tr>
+            <tr>
+              <td><strong>Chatterbox-Multilingual</strong></td>
+              <td>500M</td>
+              <td>23+</td>
+              <td>Zero-shot cloning, Multiple Languages</td>
+              <td>Global apps, Localization</td>
+            </tr>
+            <tr>
+              <td><strong>Chatterbox</strong></td>
+              <td>500M</td>
+              <td>English</td>
+              <td>CFG & Exaggeration tuning</td>
+              <td>General zero-shot TTS</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <p class="muted" style="margin-top: 16px;">
+          <i class="fas fa-info-circle"></i>
+          Note: Chatterbox-Turbo was released in December 2024, after initial research phase
+        </p>
+      </div>
+    </div>
+
+    <!-- Model Metrics -->
+    <div class="card">
+      <div class="card-header">
+        <i class="fas fa-chart-bar"></i>
+        Model Performance Metrics
+      </div>
+      <div class="card-body">
+        <img src="src/chatterbox/images/metrics-chatterbox-model.png" alt="Chatterbox Model Metrics" class="card-image" onclick="openModal(this.src)">
+        <p>Performance comparison and benchmark results for Chatterbox TTS models.</p>
+      </div>
+    </div>
+
+    <!-- Audio Samples -->
+    <div class="card">
+      <div class="card-header">
+        <i class="fas fa-volume-up"></i>
+        Generated Audio Samples
+      </div>
+      <div class="card-body">
+        <h3>English Sample</h3>
+        <div class="audio-player" data-src="src/chatterbox/audio/en_ex0.mp3">
+          <div class="audio-player-header">
+            <div class="audio-title">en_ex0.mp3</div>
+            <div class="audio-controls">
+              <button class="play-btn">
+                <i class="fas fa-play"></i>
+              </button>
+              <span class="time-display">0:00 / 0:00</span>
+            </div>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill"></div>
+          </div>
+        </div>
+
+        <h3 style="margin-top: 24px;">Russian Sample - "Осень"</h3>
+        <div class="audio-player" data-src="src/chatterbox/audio/lina_osen_ru.wav">
+          <div class="audio-player-header">
+            <div class="audio-title">lina_osen_ru.wav</div>
+            <div class="audio-controls">
+              <button class="play-btn">
+                <i class="fas fa-play"></i>
+              </button>
+              <span class="time-display">0:00 / 0:00</span>
+            </div>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill"></div>
+          </div>
+        </div>
+
+        <h3 style="margin-top: 24px;">Russian Sample #1</h3>
+        <div class="audio-player" data-src="src/chatterbox/audio/ru1.wav">
+          <div class="audio-player-header">
+            <div class="audio-title">ru1.wav</div>
+            <div class="audio-controls">
+              <button class="play-btn">
+                <i class="fas fa-play"></i>
+              </button>
+              <span class="time-display">0:00 / 0:00</span>
+            </div>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill"></div>
+          </div>
+        </div>
+
+        <h3 style="margin-top: 24px;">Standard Test - "The Quick Brown Fox"</h3>
+        <div class="audio-player" data-src="src/chatterbox/audio/thequickbrown.mp3">
+          <div class="audio-player-header">
+            <div class="audio-title">thequickbrown.mp3</div>
+            <div class="audio-controls">
+              <button class="play-btn">
+                <i class="fas fa-play"></i>
+              </button>
+              <span class="time-display">0:00 / 0:00</span>
+            </div>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Implementation -->
+    <div class="card">
+      <div class="card-header">
+        <i class="fas fa-code"></i>
+        Local Inference Implementation
+      </div>
+      <div class="card-body">
+        <h3>Inference (Local / Laptop)</h3>
+        <ul>
+          <li>Python API integration</li>
+          <li>Web interface via <code>chatterbox.html</code></li>
+          <li>Default: CUDA-only (original implementation)</li>
+          <li>No CPU / MPS support (Apple Silicon)</li>
+        </ul>
+
+        <h3 style="margin-top: 24px;">Cross-Platform Patch</h3>
+        <p><strong>Problem:</strong> Hard CUDA dependency prevented inference on non-NVIDIA hardware</p>
+        <p><strong>Solution:</strong> Implemented device-agnostic inference layer</p>
+        
+        <img src="src/chatterbox/images/chatterbox-patch.png" alt="Chatterbox Device Patch" class="card-image" onclick="openModal(this.src)">
+        
+        <div class="badges" style="margin-top: 16px;">
+          <span class="badge success">CUDA Support</span>
+          <span class="badge success">CPU Support</span>
+          <span class="badge success">Apple MPS Support</span>
+        </div>
+
+        <ul style="margin-top: 16px;">
+          <li>Removed CUDA hard-dependency</li>
+          <li>Unified device selector</li>
+          <li>CPU / Apple MPS supported</li>
+          <li>Dynamic device detection</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Decider -->
+    <div class="card">
+      <div class="card-header">
+        <i class="fas fa-check-circle"></i>
+        Generation Quality Validation
+      </div>
+      <div class="card-body">
+        <h3>Generation Decider Implementation</h3>
+        <p><strong>Purpose:</strong> Validate TTS outputs and detect degraded generations</p>
+        
+        <img src="src/chatterbox/images/decider-pr.png" alt="Decider Pull Request" class="card-image" onclick="openModal(this.src)">
+
+        <h3 style="margin-top: 24px;">Features</h3>
+        <ul>
+          <li>Automated quality validation</li>
+          <li>Degradation detection</li>
+          <li>Self-test integration</li>
+          <li>Pipeline integration</li>
+          <li>PR merged to production</li>
+        </ul>
+
+        <h3 style="margin-top: 24px;">Self-Test Results</h3>
+        <div class="test-report">
+          <div class="test-item">
+            <div class="test-method"><strong>Chatterbox::train</strong></div>
+            <div class="test-duration">Duration: 21.524056 sec</div>
+            <p>Speaker training with sample audio</p>
+            <div class="test-args">
+              <strong>Arguments:</strong><br>
+              • speaker: <code>test_speaker</code><br>
+              • sample_file: <code>File (yc.wav)</code>
+            </div>
+            <div style="margin-top: 8px; color: var(--success);">
+              <i class="fas fa-check-circle"></i> Result: OK
+            </div>
+          </div>
+
+          <div class="test-item">
+            <div class="test-method"><strong>Chatterbox::voiceover</strong></div>
+            <div class="test-duration">Duration: 80.078029 sec</div>
+            <p>Text-to-speech generation with trained voice</p>
+            <div class="test-args">
+              <strong>Arguments:</strong><br>
+              • text: <code>"The quick brown fox jumps over the lazy dog"</code><br>
+              • speaker: <code>test_speaker</code>
+            </div>
+            <div style="margin-top: 8px; color: var(--success);">
+              <i class="fas fa-check-circle"></i> Result: File (Audio)
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Research -->
+    <div class="card">
+      <div class="card-header">
+        <i class="fas fa-flask"></i>
+        Research Artifacts
+      </div>
+      <div class="card-body">
+        <h3>Post-facto Research</h3>
+        <p>Maintained Jupyter notebooks exploring various aspects of the model:</p>
+        
+        <ul>
+          <li><strong>CFG weight sweeps</strong> — Optimal classifier-free guidance parameters</li>
+          <li><strong>Exaggeration vs pacing</strong> — Expressiveness control analysis</li>
+          <li><strong>Multilingual inference behavior</strong> — Cross-language consistency</li>
+          <li><strong>Voice cloning degradation</strong> — Edge cases and failure modes</li>
+        </ul>
+
+        <p style="margin-top: 16px;">Research findings were applied to production pipeline optimization.</p>
+      </div>
+    </div>
+
+    <!-- Production -->
+    <div class="card">
+      <div class="card-header">
+        <i class="fas fa-rocket"></i>
+        Production Deployment
+      </div>
+      <div class="card-body">
+        <h3>Merged to Production</h3>
+        
+        <img src="src/chatterbox/images/chatterbox-merged.png" alt="Production Merge" class="card-image" onclick="openModal(this.src)">
+
+        <div class="badges" style="margin: 16px 0;">
+          <span class="badge success">Decider Merged</span>
+          <span class="badge success">Device Patch Merged</span>
+          <span class="badge success">Research Applied</span>
+          <span class="badge success">Production Ready</span>
+        </div>
+
+        <h3>Docker Build Dashboard</h3>
+        <img src="src/chatterbox/images/chatterbox-docker-build-dashboard.png" alt="Docker Build Dashboard" class="card-image" onclick="openModal(this.src)">
+      </div>
+    </div>
+
+    <!-- Outcome -->
+    <div class="card">
+      <div class="card-header">
+        <i class="fas fa-trophy"></i>
+        Project Outcome
+      </div>
+      <div class="card-body">
+        <h3>Key Achievements</h3>
+        
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; margin-top: 16px;">
+          <div style="padding: 16px; background: var(--canvas); border-radius: var(--radius); border-left: 3px solid var(--success);">
+            <h4 style="margin: 0 0 8px;">🖥️ Device-Agnostic Inference</h4>
+            <p class="muted" style="margin: 0; font-size: 13px;">Runs on CUDA, CPU, and Apple Silicon</p>
+          </div>
+
+          <div style="padding: 16px; background: var(--canvas); border-radius: var(--radius); border-left: 3px solid var(--success);">
+            <h4 style="margin: 0 0 8px;">🎤 Stable Voice Cloning</h4>
+            <p class="muted" style="margin: 0; font-size: 13px;">Zero-shot voice adaptation with quality validation</p>
+          </div>
+
+          <div style="padding: 16px; background: var(--canvas); border-radius: var(--radius); border-left: 3px solid var(--success);">
+            <h4 style="margin: 0 0 8px;">🎭 Expressive Speech</h4>
+            <p class="muted" style="margin: 0; font-size: 13px;">Controlled emotion and pacing parameters</p>
+          </div>
+
+          <div style="padding: 16px; background: var(--canvas); border-radius: var(--radius); border-left: 3px solid var(--success);">
+            <h4 style="margin: 0 0 8px;">🚀 Production-Ready Stack</h4>
+            <p class="muted" style="margin: 0; font-size: 13px;">Open-source MIT licensed TTS solution</p>
+          </div>
+        </div>
+
+        <h3 style="margin-top: 32px;">Model Comparison</h3>
+        <p>Evaluated against industry alternatives:</p>
+        <ul>
+          <li><strong>Resemble Chatterbox Multilingual</strong> (0.5B LLaMA)</li>
+          <li><strong>Suno Bark</strong> (with Coqui TTS backend)</li>
+          <li><strong>Higgs Audio v2</strong> (Boson AI)</li>
+        </ul>
+
+        <p style="margin-top: 16px;"><strong>Comparison Focus:</strong></p>
+        <ul>
+          <li>Local inference latency</li>
+          <li>Voice cloning stability</li>
+          <li>Alignment quality</li>
+          <li>Multilingual consistency</li>
+        </ul>
+      </div>
+    </div>
+
+  </main>
+
+  <div class="modal" id="imageModal">
+    <img id="modalImage" src="" alt="Enlarged view">
+  </div>
+
+  <script>
+    // Theme toggle
+    const themeToggle = document.getElementById('themeToggle');
+    const html = document.documentElement;
+
+    const savedTheme = localStorage.getItem('theme');
+    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+
+    if (savedTheme) {
+      html.setAttribute('data-color-mode', savedTheme);
+      themeToggle.innerHTML = savedTheme === 'dark' ? '<i class="fas fa-sun"></i>' : '<i class="fas fa-moon"></i>';
+    } else {
+      html.setAttribute('data-color-mode', prefersDark ? 'dark' : 'light');
+      themeToggle.innerHTML = prefersDark ? '<i class="fas fa-sun"></i>' : '<i class="fas fa-moon"></i>';
+    }
+
+    themeToggle.addEventListener('click', () => {
+      const currentTheme = html.getAttribute('data-color-mode');
+      const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+      html.setAttribute('data-color-mode', newTheme);
+      localStorage.setItem('theme', newTheme);
+      themeToggle.innerHTML = newTheme === 'dark' ? '<i class="fas fa-sun"></i>' : '<i class="fas fa-moon"></i>';
+    });
+
+    // Custom audio players
+    const audioPlayers = document.querySelectorAll('.audio-player');
+    
+    audioPlayers.forEach(player => {
+      const audio = new Audio(player.dataset.src);
+      const playBtn = player.querySelector('.play-btn');
+      const playIcon = playBtn.querySelector('i');
+      const timeDisplay = player.querySelector('.time-display');
+      const progressBar = player.querySelector('.progress-bar');
+      const progressFill = player.querySelector('.progress-fill');
+
+      function formatTime(seconds) {
+        const mins = Math.floor(seconds / 60);
+        const secs = Math.floor(seconds % 60);
+        return `${mins}:${secs.toString().padStart(2, '0')}`;
+      }
+
+      playBtn.addEventListener('click', () => {
+        if (audio.paused) {
+          // Pause all other players
+          audioPlayers.forEach(p => {
+            const otherAudio = p.querySelector('audio') || new Audio(p.dataset.src);
+            if (otherAudio !== audio && !otherAudio.paused) {
+              otherAudio.pause();
+              p.querySelector('.play-btn i').className = 'fas fa-play';
+            }
+          });
+          
+          audio.play();
+          playIcon.className = 'fas fa-pause';
+        } else {
+          audio.pause();
+          playIcon.className = 'fas fa-play';
+        }
+      });
+
+      audio.addEventListener('timeupdate', () => {
+        const progress = (audio.currentTime / audio.duration) * 100;
+        progressFill.style.width = `${progress}%`;
+        timeDisplay.textContent = `${formatTime(audio.currentTime)} / ${formatTime(audio.duration)}`;
+      });
+
+      audio.addEventListener('ended', () => {
+        playIcon.className = 'fas fa-play';
+        progressFill.style.width = '0%';
+      });
+
+      audio.addEventListener('loadedmetadata', () => {
+        timeDisplay.textContent = `0:00 / ${formatTime(audio.duration)}`;
+      });
+
+      progressBar.addEventListener('click', (e) => {
+        const rect = progressBar.getBoundingClientRect();
+        const percent = (e.clientX - rect.left) / rect.width;
+        audio.currentTime = percent * audio.duration;
+      });
+
+      // Store audio element reference
+      player.audioElement = audio;
+    });
+
+    // Image modal
+    const modal = document.getElementById('imageModal');
+    const modalImage = document.getElementById('modalImage');
+
+    function openModal(src) {
+      modalImage.src = src;
+      modal.classList.add('active');
+    }
+
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) {
+        modal.classList.remove('active');
+        modalImage.src = '';
+      }
+    });
+  </script>
+</body>
+</html>

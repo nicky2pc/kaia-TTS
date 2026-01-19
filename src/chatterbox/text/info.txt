@@ -1,0 +1,127 @@
+## Mini Glossary
+
+- **TTS (Text-to-Speech)** – генерация речи из текста  
+- **Zero-shot** – работа на новом голосе / языке без дополнительного обучения  
+- **Voice Cloning** – создание нового голоса на основе аудио-примера  
+- **CFG / Exaggeration** – параметры контроля точности и выразительности речи
+
+
+https://huggingface.co/ResembleAI/chatterbox
+
+https://github.com/resemble-ai/chatterbox
+
+
+
+# Open-Source TTS Research & Production Integration
+
+## Core Model
+
+**ResembleAI Chatterbox / Chatterbox Multilingual**
+
+* 0.5B LLaMA backbone
+* 23 languages (zero-shot)
+* Zero-shot voice cloning (audio prompt)
+* CFG guidance (`cfg_weight`)
+* Emotion / exaggeration control
+* Alignment-informed inference
+* HiFT-GAN vocoder
+* Distilled speech-token → mel decoder
+* PerTh (Perceptual Threshold) neural watermarking
+* Trained on ~0.5M hours cleaned speech
+* MIT license
+
+Variants used:
+
+* Chatterbox (500M)
+* Chatterbox-Multilingual (500M)
+* Chatterbox-Turbo (350M, 1-step decoder, paralinguistic tags)
+
+## Compared Models
+
+* **Resemble Chatterbox Multilingual (0.5B LLaMA)**
+* **Suno Bark** (with Coqui TTS backend)
+* **Higgs Audio v2 (Boson AI)**
+
+Comparison focus:
+
+* Local inference
+* Latency
+* Voice cloning stability
+* Alignment quality
+* Multilingual consistency
+
+## Inference (Local / Laptop)
+
+* Python API / `chatterbox.html`
+* Default path: CUDA-only
+* No CPU / MPS support
+
+Patch implemented:
+
+* CUDA hard-dependency removed
+* Unified device selector
+* CPU / Apple MPS supported
+  (`chatterbox-patch.png`)
+
+## Decider
+
+* Implemented **generation decider**
+* Purpose: validate TTS outputs, detect degraded generations
+* Integrated into pipeline
+* Self-test added
+* PR merged
+  (`decider-pr.png`)
+
+## Research Artifacts
+
+* Jupyter notebooks:
+
+  * CFG weight sweeps
+  * Exaggeration vs pacing
+  * Multilingual inference behavior
+  * Voice cloning degradation cases
+* Post-facto research maintained
+
+## Production Merge
+
+* Decider merged
+* Inference patch merged
+* Research applied to pipeline
+* Deployed to production
+  (`chatterbox-merged.png`)
+
+## Outcome
+
+* Device-agnostic TTS inference
+* Stable zero-shot voice cloning
+* Controlled expressive speech
+* Production-ready open-source TTS stack
+
+
+
+
+то как инференсится на ноуте в Chatterbox.html
+
+по итогу был реализован десайдер/ селф-тест на него (decider-pr.png)
+так же была проблема что инференсится tts всегда на cuda и я сделал патч (chatterbox-patch png)
+ну и также постфакт осталось неск хороших jupyter notebooks с research 
+
+и все замержили типо в прод (chatterbox-merged png)
+
+метрики диаграмы модели в metrics chatterbox model png
+
+## Model Zoo
+
+| Model                        | Size  | Languages | Key Features                               | Best For                          |
+|-------------------------------|-------|-----------|--------------------------------------------|----------------------------------|
+| Chatterbox-Turbo              | 350M  | English   | Paralinguistic Tags ([laugh]), Lower Compute & VRAM | Zero-shot voice agents, Production |
+| Chatterbox-Multilingual       | 500M  | 23+       | Zero-shot cloning, Multiple Languages      | Global applications, Localization |
+| Chatterbox (Tips & Tricks)    | 500M  | English   | CFG & Exaggeration tuning                  | General zero-shot TTS with creative controls |
+
+
+(турбо мы не смотрели тк он зарелизен был пойже в dec 2025 (chatterbox-turbo-tweet png))(RTF = processing time / audio duration формула подсказка)
+
+важно!!
+
+0.5B Llama backbone
+Trained on 0.5M hours of cleaned data
